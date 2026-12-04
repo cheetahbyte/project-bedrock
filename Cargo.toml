@@ -1,0 +1,22 @@
+[package]
+name = "bedrock"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+
+# Rune is pinned to a dev rev; Cargo doesn't inherit a dependency's patches, so these
+# mirror Rune's own [patch.crates-io] list at the same rev.
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "ba5908636fc9d4dae6a3fd40ba67d495bb36c260" }

@@ -1,0 +1,3 @@
+[net]
+# Fetch git dependencies (Rune) with the git CLI, which knows this machine's credentials.
+git-fetch-with-cli = true
