@@ -29,9 +29,6 @@ pub struct App {
     pub graph: graph::Graph,
     /// Folders open in the file tree, by path.
     pub open_folders: BTreeSet<String>,
-    /// Whether the sidebar's Files and Outline sections are unfolded.
-    pub files_open: bool,
-    pub outline_open: bool,
 }
 
 fn init() -> App {
@@ -40,8 +37,6 @@ fn init() -> App {
         ws: Workspace::new(),
         graph: graph::Graph::new(),
         open_folders: BTreeSet::new(),
-        files_open: true,
-        outline_open: true,
     };
     // Start as Obsidian does with a vault: a note open.
     let welcome = app.vault.by_path("Welcome.md");
@@ -122,7 +117,7 @@ pub fn headings(text: &str) -> Vec<(usize, usize, String)> {
 }
 
 fn right_sidebar(s: &App, p: &Palette) -> El {
-    let views: [(&'static rune::Icon, &str); 2] = [(&icons::LINK, "Backlinks"), (&icons::TAGS, "Tags")];
+    let views: [(&'static rune::Icon, &str); 3] = [(&icons::LINK, "Backlinks"), (&icons::OUTLINE, "Outline"), (&icons::TAGS, "Tags")];
     let items = views
         .iter()
         .enumerate()
@@ -133,6 +128,7 @@ fn right_sidebar(s: &App, p: &Palette) -> El {
     let body = match (s.ws.right_view, s.ws.active_note()) {
         (_, None) => vec![faint(p, "No active file.")],
         (0, Some(id)) => backlinks(s, p, id),
+        (1, Some(id)) => outline(s, p, id),
         _ => vec![faint(p, "No tags found.")],
     };
     col()
@@ -145,6 +141,14 @@ fn right_sidebar(s: &App, p: &Palette) -> El {
         .child(col().w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec::default()).child(
             col().w_full().pt(12.0).px(12.0).pb(32.0).gap(2.0).children(body),
         ))
+}
+
+fn outline(s: &App, p: &Palette, id: vault::NoteId) -> Vec<El> {
+    let hs = headings(s.vault.notes[id].text());
+    // Indent from the note's top level of heading, whichever it is.
+    let top = hs.iter().map(|h| h.1).min().unwrap_or(1);
+    let rows: Vec<El> = hs.into_iter().map(|(i, level, title)| nav_item(p, format!("heading-{i}"), &title, level - top, false)).collect();
+    if rows.is_empty() { vec![faint(p, "No headings found.")] } else { rows }
 }
 
 fn faint(p: &Palette, s: &str) -> El {

@@ -1,64 +1,46 @@
-//! The left sidebar, as a macOS source list (Finder, Mail): the system's translucent sidebar
-//! material from the top of the window to the bottom, the window controls on top, actions as
-//! rows of an icon and a label, then the vault's files and the note's outline in sections that
-//! fold, and Settings at the bottom.
+//! The left sidebar: Obsidian's simple layout on the system's translucent sidebar material. The
+//! window controls on top, a few actions, the vault's file tree, and the vault at the bottom.
 
-use rune::{El, Icon, ScrollSpec, SystemMaterial, col, el, icon, row, text};
+use rune::{El, Icon, ScrollSpec, SystemMaterial, col, icon, row, text};
 
 use crate::theme::{HEADER_HEIGHT, Palette, TRAFFIC_LIGHTS, icon_button, ui};
 use crate::workspace::View;
 use crate::{App, explorer, icons};
-
-/// A row's height and the room between rows.
-pub const ROW: f32 = 30.0;
 
 pub fn sidebar(s: &App, p: &Palette) -> El {
     let ws = &s.ws;
     let current = ws.focused().current().view;
     let daily = s.vault.by_path("Daily/2026-12-04.md");
 
-    let actions = vec![
-        nav_row(p, "nav-new-tab", &icons::PLUS, "New tab", false).on_press(|s: &mut App| s.ws.new_tab(s.ws.focused)),
-        nav_row(p, "nav-graph", &icons::GRAPH, "Graph view", current == View::Graph).on_press(|s: &mut App| {
+    let actions = col()
+        .w_full()
+        .px(8.0)
+        .pb(8.0)
+        .gap(1.0)
+        .child(nav_row(p, "nav-new-tab", &icons::PLUS, "New tab", false).on_press(|s: &mut App| s.ws.new_tab(s.ws.focused)))
+        .child(nav_row(p, "nav-graph", &icons::GRAPH, "Graph view", current == View::Graph).on_press(|s: &mut App| {
             let new_tab = s.ws.focused().current().view != View::Empty;
             s.ws.open(View::Graph, new_tab);
-        }),
-        nav_row(p, "nav-daily", &icons::DAILY, "Today's note", daily.is_some_and(|d| current == View::Note(d))).on_press(
-            |s: &mut App| {
-                if let Some(id) = s.vault.by_path("Daily/2026-12-04.md") {
-                    s.ws.open(View::Note(id), false);
-                }
-            },
-        ),
-    ];
+        }))
+        .child(
+            nav_row(p, "nav-daily", &icons::DAILY, "Today's note", daily.is_some_and(|d| current == View::Note(d))).on_press(
+                |s: &mut App| {
+                    if let Some(id) = s.vault.by_path("Daily/2026-12-04.md") {
+                        s.ws.open(View::Note(id), false);
+                    }
+                },
+            ),
+        );
 
-    let mut list = col().w_full().px(10.0).pt(4.0).pb(16.0).gap(2.0).children(actions);
-    list = list.child(section(p, "section-files", "Files", s.files_open).on_press(|s: &mut App| s.files_open = !s.files_open));
-    if s.files_open {
-        list = list.children(explorer::file_rows(s, p));
-    }
-    if let Some(id) = ws.active_note() {
-        let headings = crate::headings(s.vault.notes[id].text());
-        if !headings.is_empty() {
-            list = list.child(section(p, "section-outline", "Outline", s.outline_open).on_press(|s: &mut App| s.outline_open = !s.outline_open));
-            if s.outline_open {
-                // Indent from the note's top level of heading, whichever it is.
-                let top = headings.iter().map(|h| h.1).min().unwrap_or(1);
-                list = list.children(headings.into_iter().map(|(i, level, title)| {
-                    row()
-                        .key(format!("outline-{i}"))
-                        .w_full()
-                        .h(ROW)
-                        .pl(8.0 + 16.0 * (level - top) as f32)
-                        .pr(8.0)
-                        .radius(8.0)
-                        .center_y()
-                        .hover_fill(p.hover)
-                        .child(text(title).font(ui(13.0, 400.0)).color(p.text_muted).truncate())
-                }));
-            }
-        }
-    }
+    let vault = row()
+        .w_full()
+        .px(12.0)
+        .py(8.0)
+        .gap(4.0)
+        .center_y()
+        .border_sides([1.0, 0.0, 0.0, 0.0], p.divider)
+        .child(text(s.vault.name.clone()).font(ui(13.0, 500.0)).color(p.text).truncate().grow(1.0))
+        .child(icon_button(p, "settings", &icons::SETTINGS, "Settings", false));
 
     col()
         .key("left-sidebar")
@@ -70,16 +52,17 @@ pub fn sidebar(s: &App, p: &Palette) -> El {
         .fill(p.sidebar_tint)
         .system_material(SystemMaterial::Sidebar)
         .child(row().w_full().h(HEADER_HEIGHT).pl(TRAFFIC_LIGHTS).pr(8.0).center_y().window_drag().child(window_controls(s, p)))
-        .child(col().key("sidebar-list").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(list))
+        .child(actions)
         .child(
-            col().w_full().px(10.0).py(8.0).border_sides([1.0, 0.0, 0.0, 0.0], p.divider).child(nav_row(
-                p,
-                "nav-settings",
-                &icons::SETTINGS,
-                "Settings",
-                false,
-            )),
+            col()
+                .key("sidebar-list")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec::default())
+                .child(col().w_full().px(8.0).pt(2.0).pb(16.0).children(explorer::file_rows(s, p))),
         )
+        .child(vault)
 }
 
 /// The sidebar toggle and back and forward, next to the traffic lights: on top of the sidebar,
@@ -96,42 +79,22 @@ pub fn window_controls(s: &App, p: &Palette) -> El {
     row().gap(2.0).center_y().child(toggle).child(back).child(fwd)
 }
 
-/// A row of an icon and a label, filled while chosen.
-pub fn nav_row(p: &Palette, key: &str, glyph: &'static Icon, label: &str, chosen: bool) -> El {
+/// An action: an icon and a label, filled while what it opens shows. Its icon sits where the
+/// tree's chevrons do, so the labels line up with the notes below.
+fn nav_row(p: &Palette, key: &str, glyph: &'static Icon, label: &str, chosen: bool) -> El {
     let r = row()
         .key(key.to_owned())
         .w_full()
-        .h(ROW)
-        .px(8.0)
-        .gap(10.0)
-        .radius(8.0)
-        .center_y()
-        .label(label)
-        .hover_fill(p.hover)
-        .child(icon(glyph, 16.0).color(p.text_muted))
-        .child(text(label.to_owned()).font(ui(13.0, 400.0)).color(p.text).truncate());
-    if chosen { r.fill(p.sidebar_selected) } else { r }
-}
-
-/// A section's heading: a small muted title and a chevron that turns as it folds.
-fn section(p: &Palette, key: &str, title: &str, open: bool) -> El {
-    row()
-        .key(key.to_owned())
-        .w_full()
-        .h(26.0)
-        .mt(14.0)
-        .px(8.0)
-        .gap(4.0)
+        .h(28.0)
+        .pl(2.0)
+        .pr(8.0)
+        .gap(6.0)
         .radius(6.0)
         .center_y()
-        .label(title)
+        .label(label)
         .hover_group()
-        .child(text(title.to_owned()).font(ui(12.0, 500.0)).color(p.text_muted).group_color(p.text))
-        .child(
-            icon(&icons::CHEVRON_DOWN, 12.0)
-                .color(p.text_faint)
-                .rotate(if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 })
-                .motion(rune::Spring::new(0.1, 0.0)),
-        )
-        .child(el().grow(1.0))
+        .hover_fill(p.hover)
+        .child(icon(glyph, 16.0).color(p.text_muted).group_color(p.text))
+        .child(text(label.to_owned()).font(ui(13.0, 400.0)).color(if chosen { p.text } else { p.text_muted }).group_color(p.text).truncate());
+    if chosen { r.fill(p.sidebar_selected) } else { r }
 }

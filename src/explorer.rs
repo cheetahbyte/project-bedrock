@@ -1,8 +1,7 @@
 //! The file tree of the left sidebar: the vault's folders and notes.
 
-use rune::{El, Tx, icon, row, text};
+use rune::{El, Tx, col, icon, row, text};
 
-use crate::sidebar::ROW;
 use crate::theme::{Palette, ui};
 use crate::vault::{NoteId, Vault};
 use crate::workspace::View;
@@ -43,53 +42,46 @@ pub fn tree(v: &Vault) -> Folder {
     root
 }
 
-/// The rows of the vault's tree, folders first, each level indented under its folder's name.
+/// The rows of the vault's tree, as Obsidian's file explorer: folders first, a chevron before
+/// each folder, and a guide line along the notes of an open folder.
 pub fn file_rows(s: &App, p: &Palette) -> Vec<El> {
-    children(s, p, &tree(&s.vault), 0)
+    children(s, p, &tree(&s.vault))
 }
 
-fn children(s: &App, p: &Palette, f: &Folder, depth: usize) -> Vec<El> {
+fn children(s: &App, p: &Palette, f: &Folder) -> Vec<El> {
     let mut out: Vec<El> = Vec::new();
     for sub in &f.folders {
-        out.extend(folder_item(s, p, sub, depth));
+        out.extend(folder_item(s, p, sub));
     }
     for &id in &f.notes {
-        out.push(file_item(s, p, id, depth));
+        out.push(file_item(s, p, id));
     }
     out
 }
 
-/// One step of indentation: an icon and the gap after it, so a folder's notes line up with
-/// its name.
-const INDENT: f32 = 24.0;
-
-fn tree_row(p: &Palette, key: String, depth: usize, chosen: bool) -> El {
-    let r = row()
-        .key(key)
-        .w_full()
-        .h(ROW)
-        .pl(8.0 + INDENT * depth as f32)
-        .pr(8.0)
-        .gap(8.0)
-        .radius(8.0)
-        .center_y()
-        .hover_fill(p.hover);
+/// `.tree-item-self`: 24 points of left padding, where a folder's chevron sits.
+fn tree_row(p: &Palette, key: String, chosen: bool) -> El {
+    let r = row().key(key).w_full().h(26.0).pl(24.0).pr(8.0).mb(1.0).radius(6.0).center_y().hover_group().hover_fill(p.hover);
     if chosen { r.fill(p.sidebar_selected) } else { r }
 }
 
-fn folder_item(s: &App, p: &Palette, f: &Folder, depth: usize) -> Vec<El> {
+fn label(p: &Palette, s: &str, chosen: bool) -> El {
+    let ink = if chosen { p.text } else { p.text_muted };
+    text(s.to_owned()).font(ui(13.0, 400.0)).color(ink).group_color(p.text).truncate()
+}
+
+fn folder_item(s: &App, p: &Palette, f: &Folder) -> Vec<El> {
     let open = s.open_folders.contains(&f.path);
     let path = f.path.clone();
-    let r = tree_row(p, format!("folder-{}", f.path), depth, false)
+    let chevron = icon(&icons::CHEVRON_RIGHT, 12.0)
+        .color(p.text_faint)
+        .absolute(7.0, 7.0)
+        .rotate(if open { std::f32::consts::FRAC_PI_2 } else { 0.0 })
+        .motion(rune::Spring::new(0.1, 0.0));
+    let r = tree_row(p, format!("folder-{}", f.path), false)
         .label(f.name.clone())
-        .child(icon(&icons::FOLDER, 16.0).color(p.text_muted))
-        .child(text(f.name.clone()).font(ui(13.0, 400.0)).color(p.text).truncate().grow(1.0))
-        .child(
-            icon(&icons::CHEVRON_RIGHT, 12.0)
-                .color(p.text_faint)
-                .rotate(if open { std::f32::consts::FRAC_PI_2 } else { 0.0 })
-                .motion(rune::Spring::new(0.1, 0.0)),
-        )
+        .child(chevron)
+        .child(label(p, &f.name, false))
         .on_press(move |s: &mut App| {
             if !s.open_folders.remove(&path) {
                 s.open_folders.insert(path.clone());
@@ -97,17 +89,24 @@ fn folder_item(s: &App, p: &Palette, f: &Folder, depth: usize) -> Vec<El> {
         });
     let mut out = vec![r];
     if open {
-        out.extend(children(s, p, f, depth + 1));
+        out.push(
+            col()
+                .key(format!("children-{}", f.path))
+                .ml(12.0)
+                .pl(4.0)
+                .border_sides([0.0, 0.0, 0.0, 1.0], p.indent_guide)
+                .children(children(s, p, f)),
+        );
     }
     out
 }
 
-fn file_item(s: &App, p: &Palette, id: NoteId, depth: usize) -> El {
+fn file_item(s: &App, p: &Palette, id: NoteId) -> El {
     let chosen = s.ws.active_note() == Some(id);
     let name = s.vault.notes[id].name();
-    tree_row(p, format!("file-{}", s.vault.notes[id].path), depth, chosen)
+    tree_row(p, format!("file-{}", s.vault.notes[id].path), chosen)
         .label(name)
-        .child(text(name.to_owned()).font(ui(13.0, 400.0)).color(p.text).truncate())
+        .child(label(p, name, chosen))
         .on_press(move |s: &mut App| s.ws.open(View::Note(id), false))
         .on_secondary_press(move |_: &mut App, at: rune::PointerPress, tx: &mut Tx| {
             let menu = rune::PopupMenu::new()
